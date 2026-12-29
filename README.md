@@ -1,107 +1,175 @@
-# ClueFinders 4th Grade Adventures: Engine Rebuild
+# ClueFinders 4th Grade Adventures: macOS Port
 
-An unofficial, from-scratch engine that runs **The ClueFinders 4th Grade Adventures** natively on modern Windows and macOS.
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
-The original game was built on a scripting engine of its own. This project reimplements that engine in portable
-C99: it reads the scripts, art, sound and movies from **your own copy of the game CD** and plays them. The original
-program (`4THADV32.EXE`) is neither used nor needed.
+A native macOS app that plays **The ClueFinders 4th Grade Adventures** (The Learning Company, 1998) from your own copy
+of the game CD. There is no Windows emulator, virtual machine or original program involved.
 
-- One 64-bit `CF4.exe`, aimed at Windows 7 to 11. No installer, no extra DLLs, no compatibility mode.
-- A universal `CF4.app` for macOS 10.13 and later, on Intel and Apple silicon.
-- Sharp scaling in a resizable window or borderless full screen, always 4:3.
-- Movies, speech with lip sync, music, puzzles, practice mode, saved players.
-- A headless build for Linux / WSL / macOS that plays the game from a script and saves screenshots, for testing.
-- No third-party libraries: only the C library and the system's own DLLs or frameworks.
+This is the Mac port of the
+[ClueFinders 4th Grade Adventures Engine Rebuild](https://github.com/ironsniper1/ClueFinders-4th-Grade-Adventures-Engine-Rebuild),
+a from-scratch engine written in portable C99. The engine reads the game's scripts, art, sound and movies and runs them
+as the original did. This repository adds the Mac window, input, sound and app packaging, and still builds for Windows.
+
+- **Universal:** one app for Intel Macs (macOS 10.13 or later) and Apple silicon Macs (macOS 11 or later).
+- **Sharp picture:** clean pixels on Retina screens, in a resizable window or full screen, always 4:3.
+- **The whole game:** movies, speech with lip sync, music, puzzles, practice mode and saved players.
+- **Nothing to install:** it uses only the frameworks that come with macOS.
+- **Self-contained if you like:** one command makes an app with your game files and the game's icon inside.
 
 > **You need the original game.** This repository holds source code only. It has none of the game's scripts, art,
 > sound, movies or programs, and it does nothing useful without them.
 
 ## Contents
 
-1. [Getting the game running](#getting-the-game-running)
-2. [Controls](#controls)
-3. [Command-line options](#command-line-options)
-4. [Saved players, settings and log](#saved-players-settings-and-log)
-5. [Building](#building)
-6. [How it works](#how-it-works)
-7. [Source guide](#source-guide)
-8. [Testing with the headless build](#testing-with-the-headless-build)
-9. [What works, and known differences](#what-works-and-known-differences)
-10. [Troubleshooting](#troubleshooting)
-11. [Contributing](#contributing)
-12. [Legal](#legal)
+1. [Quick start](#quick-start)
+2. [Getting the files off the CD](#getting-the-files-off-the-cd)
+3. [Playing](#playing)
+4. [Making a self-contained app](#making-a-self-contained-app)
+5. [Saved players, settings and log](#saved-players-settings-and-log)
+6. [Command-line options](#command-line-options)
+7. [Troubleshooting](#troubleshooting)
+8. [What works, and known limits](#what-works-and-known-limits)
+9. [Building in detail](#building-in-detail)
+10. [How it works](#how-it-works)
+11. [Source guide](#source-guide)
+12. [Testing with the headless build](#testing-with-the-headless-build)
+13. [Contributing](#contributing)
+14. [Legal](#legal)
 
-## Getting the game running
+## Quick start
 
-1. [Build `CF4.exe`](#building).
-2. Give it the game's files, in one of these ways:
-   - **Copy of the CD (recommended):** copy the CD's contents, or just its `RSC` and `scripts` folders, to a folder on
-     your PC and put `CF4.exe` in that folder.
-   - **CD or mounted image:** put the CD in the drive (or mount your disc image) and run `CF4.exe` from anywhere.
-3. Run `CF4.exe`.
+1. Install Apple's command line tools, if you don't have them. The full Xcode isn't needed.
 
-A folder set up the first way looks like this:
+   ```bash
+   xcode-select --install
+   ```
+
+2. In Terminal, go to this repository's folder and build the app. It takes a few seconds.
+
+   ```bash
+   make -j8 mac
+   ```
+
+3. Copy the `RSC` and `scripts` folders from your CD to a folder on your Mac. If the CD or its image won't open, see
+   [the next section](#getting-the-files-off-the-cd).
+
+4. Open the app, and pick that folder when it asks. It remembers your choice.
+
+   ```bash
+   open build/mac/CF4.app
+   ```
+
+## Getting the files off the CD
+
+The game's folder should end up like this. Other files from the CD can be there too.
 
 ```
-ClueFinders4\
-├── CF4.exe
-├── 4THADV.ICO        optional: used as the window icon
-├── RSC\              art, sound, fonts, palettes (.RSC) and movies (.SMK)
-└── scripts\          compiled game scripts (.MPS), including STARTUP.MPS
+ClueFinders4/
+├── 4THADV.ICO        optional: used as the app's icon
+├── RSC/              art, sound, fonts, palettes (.RSC) and movies (.SMK)
+└── scripts/          compiled game scripts (.MPS), including STARTUP.MPS
 ```
 
-### On a Mac
+### If a disc image won't open
 
-[Build `CF4.app`](#on-a-mac-1), put it in a folder with the CD's `RSC` and `scripts` folders, and open it. Or open it
-from anywhere with the CD or its image mounted, or pick the folder when it asks.
+The CD is an Apple / Windows hybrid. Since macOS 10.15 its Apple half (HFS) can't be read, so opening an image of it can
+fail with **"no mountable file systems"**. The Windows half is still readable, from Terminal:
 
-The CD is an Apple / Windows hybrid. Since macOS 10.15 the Apple half (HFS) can't be read, so opening a disc image says
-there are "no mountable file systems". Mount the Windows half instead, in Terminal:
+1. Attach the image without mounting it:
 
-```bash
-hdiutil attach -readonly -nomount /path/to/disc.iso
-```
+   ```bash
+   hdiutil attach -readonly -nomount /path/to/disc.iso
+   ```
 
-The first line it prints has the whole disc's name, such as `/dev/disk4`. Use that name here:
+   The first line it prints starts with the name of the whole disc, such as `/dev/disk4`. Use your own name below.
 
-```bash
-mkdir -p ~/cf4cd && mount -t cd9660 -o rdonly /dev/disk4 ~/cf4cd
-```
+2. Mount the Windows half:
 
-Copy `RSC` and `scripts` out of `~/cf4cd`, then run `umount ~/cf4cd` and `hdiutil detach /dev/disk4`. Don't unpack the
-image with macOS's `tar`: with at least one edition it silently leaves out `scripts/PLOC2.MPS`, which the ending needs.
+   ```bash
+   mkdir -p ~/cf4cd && mount -t cd9660 -o rdonly /dev/disk4 ~/cf4cd
+   ```
 
-### Where it looks for the files
+3. Copy what the game needs:
 
-The first folder that has both `RSC\` and `scripts\STARTUP.MPS` wins:
+   ```bash
+   mkdir -p ~/ClueFinders4 && cp -R ~/cf4cd/RSC ~/cf4cd/scripts ~/cf4cd/4THADV.ICO ~/ClueFinders4/
+   ```
+
+4. Put the disc away:
+
+   ```bash
+   umount ~/cf4cd && hdiutil detach /dev/disk4
+   ```
+
+> **Don't unpack the image with macOS's `tar`.** With the edition tested, it silently leaves out `scripts/PLOC2.MPS`, and
+> the ending can't play without it. To check a copy, make sure that file is there.
+
+### Where the app looks
+
+The first folder that has both `RSC` and `scripts/STARTUP.MPS` wins. Upper and lower case don't matter.
 
 1. the folder given with `--data`;
-2. the folder `CF4.exe` is in, then up to three folders above it;
-3. the folder you picked last time (kept in `cf4.ini`);
-4. the top level of every local drive, CD drives first;
-5. a folder you pick in a dialog.
+2. inside the app itself, if it is [self-contained](#making-a-self-contained-app);
+3. the folder the app is in, then up to three folders above it;
+4. the folder you picked last time;
+5. the top level of every local volume, read-only ones (such as CDs) first;
+6. a folder you pick in a dialog.
 
-On a Mac, step 2 starts from the folder `CF4.app` is in, and step 4 is every local volume, read-only ones first.
-
-## Controls
+## Playing
 
 | Input | What it does |
 |---|---|
-| Mouse, left button | everything: click, and drag puzzle pieces |
+| Mouse or trackpad | everything: click, and drag puzzle pieces |
 | Keyboard | type a player's name on the sign-in screen |
 | Space | skip a movie or an intro |
-| Enter | the same as the on-screen button where the game supports it |
+| Return | the same as the on-screen button where the game supports it |
 | Esc | ask to quit on the sign-in screen |
 | Ctrl+R | delete the selected player on the sign-in screen (it asks first) |
-| Alt+Enter or F11 | switch full screen on or off |
+| Option+Return, Ctrl+Cmd+F or F11 | switch full screen on or off (macOS may keep F11 for itself) |
 | Shift+Esc | leave full screen |
-| Alt+F4, or the window's X | quit; players are saved first |
-
-On a Mac, Option+Return, F11 or Ctrl+Cmd+F switches full screen, and Cmd+Q quits. macOS may keep F11 for itself. Ctrl+R
-is still Ctrl+R, and Delete is the usual backspace key.
+| Cmd+Q, Cmd+W or the red button | quit; players are saved first |
 
 Inside the game, click **LapTrap** (the flying robot) for the menu: settings, maps, progress and levels, sign in
 and quit.
+
+## Making a self-contained app
+
+This makes an app that carries the game's files and icon, so it runs on your other Macs without any setup. Give it a
+folder with `RSC`, `scripts` and `4THADV.ICO` in it:
+
+```bash
+make -j8 mac-package GAME="$HOME/ClueFinders4"
+```
+
+The results are in `build/mac`: `ClueFinders 4th Grade Adventures.app` (about 350 MB) and a `.zip` of it (about 210 MB).
+
+> **Keep it to yourself.** That app and its zip contain the copyrighted game. Don't publish them, or attach them to a
+> GitHub release. The plain `CF4.app` holds no game files.
+
+### Opening it on another Mac
+
+The app is signed for local use only (ad hoc), not notarized by Apple. If it was downloaded or sent by AirDrop, macOS
+may block it the first time. Try to open it once, then go to **System Settings > Privacy & Security** and click **Open
+Anyway**. On older versions of macOS, right-click the app and choose **Open**.
+
+## Saved players, settings and log
+
+Everything is in `~/Library/Application Support/CF4`:
+
+| File | What it holds |
+|---|---|
+| `4THADV.DAT` | the players: names, progress, levels, items |
+| `cf4.ini` | the game folder you picked, if you used the dialog |
+| `cf4.log` | which folders are in use, errors, and more with `--log`; it starts afresh each time |
+
+To open that folder:
+
+```bash
+open ~/Library/Application\ Support/CF4
+```
+
+Players are saved at every scene change and when the game ends. To back them up or move them to another Mac, quit the
+game and copy `4THADV.DAT`. To make the app forget the folder you picked, delete `cf4.ini`.
 
 ## Command-line options
 
@@ -112,96 +180,76 @@ and quit.
 | `--log <0, 1 or 2>` | how much goes in `cf4.log`: errors only (default), information, or a full trace |
 | `--script <NAME.MPS>` | for development: start straight in one scene, with a test player if none is saved |
 
-```
-CF4.exe --data "D:\Games\ClueFinders4" --fullscreen
-```
-
-On a Mac:
+Options go after `--args`:
 
 ```bash
-open CF4.app --args --data ~/Games/ClueFinders4 --fullscreen
+open build/mac/CF4.app --args --data ~/ClueFinders4 --fullscreen
 ```
 
-## Saved players, settings and log
+## Troubleshooting
 
-| File | What it holds |
+| Problem | What to try |
 |---|---|
-| `4THADV.DAT` | the players: names, progress, levels, items |
-| `cf4.ini` | the game folder you picked, if you used the dialog |
-| `cf4.log` | which folders are in use, errors, and more with `--log` |
+| "The game's files weren't found" | Check that `RSC` and `scripts` are together in one folder, then open the app again and pick that folder. |
+| "That folder doesn't hold the game" | Pick the folder that *contains* `RSC` and `scripts`, not one of those two. |
+| "No mountable file systems" | See [If a disc image won't open](#if-a-disc-image-wont-open). |
+| The game stops at the ending | `scripts/PLOC2.MPS` is probably missing. Copy the files again without using `tar`. |
+| macOS won't open the app | See [Opening it on another Mac](#opening-it-on-another-mac). |
+| macOS asks to use a folder or a removable volume | That is where your game files are. The app only reads them; choose **Allow**. |
+| macOS asks for the microphone | The game never records. This came from an early build; rebuild with `make mac`. |
+| The Mac pointer shows over the picture | Click the game's window. macOS doesn't let an app hide the pointer while another app is in front. |
+| No sound | Check the output device in **System Settings > Sound**, then restart the game. `cf4.log` says if none could be opened. |
+| Players aren't where you expect | The second line of `cf4.log` shows the file in use. |
+| Something looks or acts wrong | Run with `--log 2`, repeat it, and look at `cf4.log`. |
 
-They go in the folder `CF4.exe` is in. If that folder can't be written to (Program Files, for example), they go in
-`%LOCALAPPDATA%\CF4` instead. On a Mac they are always in `~/Library/Application Support/CF4`. Players are saved at every scene change and when the game ends. To back up or move
-your players, copy `4THADV.DAT`.
+## What works, and known limits
 
-## Building
+**Checked on macOS 13 on an Intel Mac, with the real game files:**
 
-`CF4.exe` is cross-compiled with mingw-w64 GCC. The easiest way on Windows is WSL.
+- Every scene script starts and runs in the headless build, under Clang's address and undefined-behaviour sanitizers,
+  with no crashes or memory errors. The sanitizers report only left shifts of negative numbers in the sound and movie
+  code, which are harmless with GCC and Clang.
+- The scripted tests in `tests/` for sign-in, the opening scene, LapTrap, the puzzles and the ending run to the end.
+- In the app: the intro, signing in, starting and saving a game, resizing, full screen, sound output and quitting.
+- The movie decoder reads all 4,769,767 audio samples of the opening movie, as the engine project's FFmpeg comparison
+  does.
 
-### On Windows, with WSL (Ubuntu)
+**Limits**
 
-Install WSL once, from an administrator PowerShell, then restart if it asks you to:
+- The Apple silicon half of the app is built but hasn't been run yet. Nor have macOS versions other than 13.
+- A physical CD in a drive hasn't been tried, only an image of one.
+- Accented letters typed with a dead key (Option+E, then E) don't reach the game.
+- `OWS4`, `PWS1`, `PWS2` and other late-game scenes have had less testing than the rest. Not every dataset of every
+  puzzle has been played.
+- It was developed with one edition of the CD. Other editions and other ClueFinders games are untested.
+- Player files use the original's file name and record layout, but swapping them with the original program hasn't been
+  tested. Keep a backup if you try.
 
-```powershell
-wsl --install -d Ubuntu
-```
+**One deliberate difference:** in the word-sled puzzle (`CWS3`), picking up a word while the new sled slid in could
+leave the sled invisible for that puzzle. Here it always appears.
 
-Then, in the Ubuntu window:
+**Kept on purpose:** scene changes go to black with an hourglass and no fade, because the original does that.
 
-```bash
-sudo apt update
-sudo apt install make gcc gcc-mingw-w64-x86-64
-cd /mnt/c/path/to/this/repository
-make win
-```
-
-The result is `build/win/CF4.exe`.
-
-### On Linux
-
-The same packages and `make win` on Debian or Ubuntu. Other distributions call the package something like
-`mingw64-gcc` or `mingw-w64-gcc`.
-
-### On a Mac
-
-Install Apple's command line tools once with `xcode-select --install`, then:
-
-```bash
-make -j8 mac
-```
-
-The result is `build/mac/CF4.app`, for both Intel and Apple silicon. To make an app with the game's files and icon inside
-it, for your own Macs, give it a full copy of the CD. It contains the game, so don't publish it:
-
-```bash
-make mac-package GAME="/path/to/cd copy"
-```
-
-Either app is signed only for local use (ad hoc). A copy
-downloaded to another Mac is stopped by Gatekeeper, so build it there or sign and notarize it yourself.
-
-### With other toolchains
-
-The tool names can be changed on the command line. In an MSYS2 MINGW64 shell this should work, but it hasn't been
-tried:
-
-```bash
-make win WIN_CC=gcc WIN_RC=windres WIN_STRIP=strip
-```
-
-Visual Studio isn't supported: the source uses GCC's C99 mode and a few POSIX functions that mingw-w64 supplies.
-
-### Make targets
+## Building in detail
 
 | Target | Result |
 |---|---|
-| `make win` | `build/win/CF4.exe`, stripped and statically linked |
-| `make mac` | `build/mac/CF4.app`, universal and ad hoc signed (on a Mac) |
+| `make mac` | `build/mac/CF4.app`, universal and ad hoc signed |
 | `make mac-package GAME=<folder>` | a self-contained app, and a `.zip` of it, in `build/mac` |
-| `make headless` (the default) | `build/cf4-headless`, the test build (Linux / WSL / macOS) |
+| `make headless` (the default) | `build/cf4-headless`, the [test build](#testing-with-the-headless-build), for macOS and Linux |
+| `make win` | `build/win/CF4.exe`, cross-compiled for Windows 7 to 11 |
 | `make clean` | deletes `build/` |
 
-A few `format-truncation` and `implicit-fallthrough` warnings are expected.
+Add `-j8` to `make mac` to compile several files at once.
+
+- **One architecture:** `make mac MAC_ARCHS="-arch arm64"` (or `x86_64`) builds faster. Run `make clean` first when you
+  change it.
+- **Signing:** the app is signed with the hardened runtime and no entitlements, so macOS refuses it the microphone
+  without asking. To sign with your own certificate, set
+  `MAC_SIGN='codesign --force --options runtime --sign "Developer ID Application: ..."'`.
+- **Windows:** `make win` needs mingw-w64 GCC (`gcc-mingw-w64-x86-64` on Ubuntu). It is unchanged from the
+  [engine project](https://github.com/ironsniper1/ClueFinders-4th-Grade-Adventures-Engine-Rebuild), whose README covers
+  it in full, and hasn't been built from this repository.
 
 ## How it works
 
@@ -258,6 +306,22 @@ The main loop runs about 60 times a second (16 ms a frame):
 **ASEQ animations** hold sequences of steps; each step shows a run-length-encoded picture (a *cel*) at an offset. A cel
 can be drawn eight ways: bits 1 and 2 mirror it, and bit 4 turns it 90 degrees clockwise before the mirrors.
 
+### The macOS layer
+
+`plat_mac.m` is the only Mac-specific source file. It is Objective-C, using Cocoa, Core Animation and Audio Toolbox.
+
+- **Picture:** each frame becomes the contents of a Core Animation layer with nearest-neighbour scaling, laid out in the
+  display's own pixels. The window opens at the largest whole multiple of 640×480 that fits the desktop.
+- **Sound:** a software mixer produces mono 16-bit sound at 22,050 Hz for an Audio Queue, which calls it from its own
+  thread. With no sound device the game runs silently.
+- **Events:** the engine keeps its own main loop and takes Cocoa events from it, waiting in the event queue between
+  frames.
+- **Cursor:** the game draws its own. The Mac pointer is hidden over the picture and also made transparent every frame,
+  because macOS can show a hidden pointer again.
+- **Files:** folders are listed in name order, as Windows does. APFS has no fixed order, and it decides which archive is
+  searched first.
+- **Quitting:** Cmd+Q ends the main loop, which saves the players. When you log out or shut down, they are saved at once.
+
 ### The Windows layer
 
 - **Picture:** the 8-bit frame and its palette go to the window through GDI (`StretchDIBits`) with nearest-neighbour
@@ -268,17 +332,10 @@ can be drawn eight ways: bits 1 and 2 mirror it, and bit 4 turns it 90 degrees c
 - **Timing:** `QueryPerformanceCounter`; the wait at the end of a frame ends early for input.
 - **Cursor:** the game draws its own, so the Windows cursor is hidden over the picture.
 
-### The macOS layer
-
-- **Picture:** each frame becomes the contents of a Core Animation layer with nearest-neighbour scaling, laid out in the
-  display's own pixels so it stays sharp on Retina screens.
-- **Sound:** an Audio Queue with the same format and buffering as on Windows; it follows the default output device.
-- **Events:** the engine keeps its own main loop and takes Cocoa events from it, waiting in the event queue between
-  frames.
-
 ## Source guide
 
-Everything is in `src/`.
+Everything is in `src/`, apart from the tests in `tests/` and two small programs in `tools/`: `mkicon.m`, which makes the
+Mac icon, and `rendertest.c`, which draws an animation to a PNG.
 
 ### Core
 
@@ -432,51 +489,15 @@ gcc -std=c99 -D_DEFAULT_SOURCE -O2 -o build/rendertest tools/rendertest.c src/as
 To check that a change alters nothing else, save a set of screenshots before it and compare them afterwards: the
 virtual clock makes these tests repeatable. Don't commit the screenshots; they are pictures of the game's art.
 
-## What works, and known differences
-
-**Checked by playing or with the headless tests:** the intro movies, sign-in, saving and loading, the opening
-scene, LapTrap's menus, the maps, practice mode, the backpack, the hubs, the puzzles listed under
-[Scene names](#scene-names), and the ending with its Play Again box.
-
-The movie decoder was compared with FFmpeg on the opening movie: three sampled frames matched pixel for pixel, and
-all 4,769,767 audio samples matched.
-
-**Limits**
-
-- `OWS4`, `PWS1`, `PWS2` and other late-game scenes have had less testing than the rest. Not every
-  dataset of every puzzle has been played.
-- It was developed with one edition of the CD. Other editions and other ClueFinders games are untested.
-- Player files use the original's file name and record layout, but swapping them with the original program hasn't been
-  tested. Keep a backup if you try.
-- On a Mac, accented letters typed with a dead key (Option+E, then E) don't reach the game.
-
-**One deliberate difference:** in the word-sled puzzle (`CWS3`), picking up a word while the new sled slid in could
-leave the sled invisible for that puzzle. Here it always appears.
-
-**Kept on purpose:** scene changes go to black with an hourglass and no fade, because the original does that.
-
-## Troubleshooting
-
-| Problem | What to try |
-|---|---|
-| "The game's files weren't found" | Check that `RSC` and `scripts` are together in one folder, then put `CF4.exe` there or use `--data`. |
-| "That folder doesn't hold the game" | Pick the folder that *contains* `RSC` and `scripts`, not one of those two. |
-| Antivirus or SmartScreen warning | New, unsigned programs often set off generic detections. Build it from this source yourself, so you know what is in it. |
-| macOS asks for the microphone | The game never records. Rebuild with `make mac`: apps signed that way are refused the microphone without a prompt. |
-| No sound | Check that Windows has a working output device, then restart the game. `cf4.log` says if none was found. |
-| Players aren't where you expect | The second line of `cf4.log` shows the file in use. |
-| Something looks or acts wrong | Run with `--log 2`, repeat it, and look at `cf4.log`. |
-
 ## Contributing
 
 Bug reports are most useful with the scene, what you did, what the original game does there, and `cf4.log` from a run
-with `--log 2`. The log shows folder paths from your PC, which can include your Windows user name, so check it before
-posting.
+with `--log 2`. The log shows folder paths from your Mac, which include your user name, so check it before posting.
 
 - **Match the original.** If the original does something odd, so should this engine, unless it is clearly a bug that
   spoils the game. Explain any deliberate difference in a comment.
-- **Keep the system out of the engine.** Anything specific to Windows belongs in `plat_win.c`, and to macOS in `plat_mac.m`, behind `platform.h`. A
-  port to another system is a new `plat_*` file.
+- **Keep the system out of the engine.** Anything specific to macOS belongs in `plat_mac.m`, and to Windows in `plat_win.c`,
+  behind `platform.h`. A port to another system is a new `plat_*` file.
 - **Never commit the game's files,** or anything made from them, such as screenshots. `.gitignore` blocks the usual
   ones.
 
